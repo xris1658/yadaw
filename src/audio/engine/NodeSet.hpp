@@ -70,8 +70,48 @@ public:
         }
         return out;
     }
+    using InputChangedCallback        = void(NodeSet& sender);
+    using OutputChangedCallback       = void(NodeSet& sender);
+    using InnerNodeSetChangedCallback = void(NodeSet& sender);
+    virtual bool setInputChangedCallback(std::function<InputChangedCallback>&& callback)
+    {
+        if(acceptCallback_ & AcceptCallback::InputChanged)
+        {
+            inputChangedCallback_ = std::move(callback);
+            return true;
+        }
+        return false;
+    }
+    virtual bool setOutputChangedCallback(std::function<OutputChangedCallback>&& callback)
+    {
+        if(acceptCallback_ & AcceptCallback::OutputChanged)
+        {
+            outputChangedCallback_ = std::move(callback);
+            return true;
+        }
+        return false;
+    }
+    virtual bool setInnerNodeSetChangedCallback(std::function<InnerNodeSetChangedCallback>&& callback)
+    {
+        if(acceptCallback_ & AcceptCallback::InnerNodeSetChanged)
+        {
+            innerNodeSetChangedCallback_ = std::move(callback);
+            return true;
+        }
+        return false;
+    }
 protected:
     YADAW::Audio::Engine::AudioDeviceGraphBase* graph_;
+    std::function<InputChangedCallback> inputChangedCallback_;
+    std::function<OutputChangedCallback> outputChangedCallback_;
+    std::function<InnerNodeSetChangedCallback> innerNodeSetChangedCallback_;
+    enum AcceptCallback: std::uint8_t
+    {
+        InputChanged        = 0x01,
+        OutputChanged       = 0x02,
+        InnerNodeSetChanged = 0x04
+    };
+    std::uint8_t acceptCallback_;
 };
 }
 
