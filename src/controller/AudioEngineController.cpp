@@ -81,6 +81,7 @@ void AudioEngine::initialize(double sampleRate, std::uint32_t bufferSize)
     bufferSize_ = bufferSize;
     mixer_.bufferExtension().setBufferSize(bufferSize_);
     // FIXME: Reset all audio devices in the graph
+#ifdef RENOVATING_MIXER
     for(auto channelListType: {
         YADAW::Audio::Mixer::Mixer::ChannelListType::AudioHardwareInputList,
         YADAW::Audio::Mixer::Mixer::ChannelListType::RegularList,
@@ -92,6 +93,7 @@ void AudioEngine::initialize(double sampleRate, std::uint32_t bufferSize)
             mixer_.volumeFaderAt(channelListType, i)->get().initialize(sampleRate, bufferSize);
         }
     }
+#endif
 }
 
 const YADAW::Audio::Mixer::Mixer& AudioEngine::mixer() const
@@ -160,6 +162,7 @@ void AudioEngine::process()
     );
     YADAW::Controller::fillCLAPInputParameterChanges(*(clapPluginPool_.get()),
     YADAW::Util::currentTimeValueInNanosecond());
+#ifdef RENOVATING_MIXER
     for(auto channelListType: {
         YADAW::Audio::Mixer::Mixer::ChannelListType::AudioHardwareInputList,
         YADAW::Audio::Mixer::Mixer::ChannelListType::RegularList,
@@ -171,6 +174,7 @@ void AudioEngine::process()
             mixer_.volumeFaderAt(channelListType, i)->get().onBufferSwitched(now);
         }
     }
+#endif
     workerThreadPool_.mainFunc();
     processTime_.store(
         YADAW::Util::currentTimeValueInNanosecond() - now,

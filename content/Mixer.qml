@@ -49,21 +49,6 @@ Rectangle {
                     scale: parent.width / originalWidth
                 }
             }
-            Button {
-                id: unmuteAllButton
-                checkable: true
-                enabled: inputModel.hasMute || outputModel.hasMute || channelsModel.hasMute
-                checked: enabled
-                flat: true
-                width: 16
-                height: 16
-                text: "M"
-                onClicked: {
-                    inputModel.unmuteAll();
-                    outputModel.unmuteAll();
-                    channelsModel.unmuteAll();
-                }
-            }
         }
         Column {
             anchors.horizontalCenter: parent.horizontalCenter

@@ -117,6 +117,7 @@ MixerChannelListModel::MixerChannelListModel(
     }
     polarityInverterModels_.reserve(count);
     editingVolume_.resize(count, false);
+#ifdef RENOVATING_MIXER
     std::generate_n(
         std::back_inserter(polarityInverterModels_), count,
         [this, i = 0U]() mutable
@@ -127,6 +128,7 @@ MixerChannelListModel::MixerChannelListModel(
             );
         }
     );
+#endif
     if(channelListType_ == YADAW::Audio::Mixer::Mixer::ChannelListType::AudioHardwareInputList)
     {
         std::fill_n(std::back_inserter(mainInput_), count, nullptr);
@@ -316,6 +318,7 @@ QVariant MixerChannelListModel::data(const QModelIndex& index, int role) const
         {
             return MediaTypes::MediaTypeAudio;
         }
+#ifdef RENOVATING_MIXER
         case Role::InstrumentExist:
         {
             return QVariant::fromValue(
@@ -444,6 +447,7 @@ QVariant MixerChannelListModel::data(const QModelIndex& index, int role) const
                 polarityInverterModels_[row].get()
             );
         }
+#endif
         case Role::MonitorExist:
         {
             const auto& channelInfo = mixer_.channelInfoAt(channelListType_, row)->get();
@@ -467,6 +471,7 @@ QVariant MixerChannelListModel::data(const QModelIndex& index, int role) const
             // }
             break;
         }
+#ifdef RENOVATING_MIXER
         case Role::Volume:
         {
             return QVariant::fromValue<double>(
@@ -478,6 +483,7 @@ QVariant MixerChannelListModel::data(const QModelIndex& index, int role) const
         {
             return QVariant::fromValue<bool>(editingVolume_[row]);
         }
+#endif
         }
     }
     return QVariant();
@@ -597,6 +603,7 @@ bool MixerChannelListModel::setData(const QModelIndex& index, const QVariant& va
             }
             return ret;
         }
+#ifdef RENOVATING_MIXER
         case Role::InstrumentBypassed:
         {
             if(channelListType_ == YADAW::Audio::Mixer::Mixer::ChannelListType::RegularList
@@ -652,6 +659,7 @@ bool MixerChannelListModel::setData(const QModelIndex& index, const QVariant& va
             hasMuteChanged();
             return true;
         }
+#endif
         case Role::Monitor:
         {
             auto ret = false;
@@ -680,6 +688,7 @@ bool MixerChannelListModel::setData(const QModelIndex& index, const QVariant& va
             // }
             return ret;
         }
+#ifdef RENOVATING_MIXER
         case Role::Volume:
         {
             auto& fader = mixer_.volumeFaderAt(channelListType_, row)->get();
@@ -709,7 +718,8 @@ bool MixerChannelListModel::setData(const QModelIndex& index, const QVariant& va
             }
             dataChanged(this->index(row), this->index(row), {Role::EditingVolume});
             return true;
-        }
+
+#endif
         }
     }
     return false;
@@ -773,7 +783,9 @@ bool MixerChannelListModel::insert(int position, int count,
             if(fillPluginContextCallback_ != &Impl::blankFillPluginContext)
             {
             }
+#ifdef RENOVATING_MIXER
             updateInstrumentConnections(position + count);
+#endif
             std::fill_n(
                 std::inserter(
                     mainInput_, mainInput_.begin() + position
@@ -830,6 +842,7 @@ bool MixerChannelListModel::insert(int position, int count,
     }
     if(ret)
     {
+#ifdef RENOVATING_MIXER
         std::generate_n(
             std::inserter(polarityInverterModels_, polarityInverterModels_.begin() + position), count,
             [this, position, offset = 0]() mutable
@@ -840,6 +853,7 @@ bool MixerChannelListModel::insert(int position, int count,
                 );
             }
         );
+#endif
         std::fill_n(
             std::inserter(editingVolume_, editingVolume_.begin() + position),
             count, false
@@ -907,15 +921,19 @@ bool MixerChannelListModel::remove(int position, int removeCount)
                 );
             }
         }
+#ifdef RENOVATING_MIXER
         FOR_RANGE(i, position, position + removeCount)
         {
             removeInstrument(i); // TODO
         }
+#endif
         mixer_.remove(channelListType_, position, removeCount);
+#ifdef RENOVATING_MIXER
         polarityInverterModels_.erase(
             polarityInverterModels_.begin() + position,
             polarityInverterModels_.begin() + position + removeCount
         );
+#endif
         if(channelListType_ == YADAW::Audio::Mixer::Mixer::ChannelListType::RegularList)
         {
             mainInput_.erase(
@@ -962,7 +980,9 @@ bool MixerChannelListModel::remove(int position, int removeCount)
                     inputs[i]->updateIndex(i);
                 }
             }
+#ifdef RENOVATING_MIXER
             updateInstrumentConnections(position);
+#endif
         }
         endRemoveRows();
         if(itemCount() != position)
@@ -989,230 +1009,6 @@ void MixerChannelListModel::clear()
     remove(0, itemCount());
 }
 
-bool MixerChannelListModel::setInstrument(int position, int pluginId)
-{
-    auto ret = false;
-    ade::NodeHandle nodeHandle;
-    if(position >= 0 && position < mixer_.count(channelListType_)
-        && mixer_.channelInfoAt(channelListType_, position)->get().channelType == YADAW::Audio::Mixer::Mixer::ChannelType::Instrument
-    )
-    {
-        removeInstrument(position); // TODO: Only do this if new instrument can be added into the channel
-        const auto& pluginInfo = YADAW::DAO::selectPluginById(pluginId);
-        YADAW::Controller::InitPluginArgs initPluginArgs;
-        initPluginArgs.mainInputChannelGroup.first = YADAW::Audio::Base::ChannelGroupType::eInvalid;
-        initPluginArgs.mainOutputChannelGroup = *mixer_.channelGroupTypeAndChannelCountAt(
-            YADAW::Audio::Mixer::Mixer::ChannelListType::RegularList, position
-        );
-        auto optionalPluginContext = YADAW::Controller::createPluginWithContext(
-            pluginInfo.path,
-            static_cast<YADAW::DAO::PluginFormat>(pluginInfo.format),
-            pluginInfo.uid,
-            [this, &initPluginArgs](YADAW::Controller::PluginContext& context)
-            {
-                return fillPluginContextCallback_(context, initPluginArgs);
-            }
-        );
-        if(optionalPluginContext.has_value())
-        {
-            auto& pluginContext = *optionalPluginContext;
-            pluginContext.position.position = YADAW::Controller::PluginPosition::InChannelPosition::Instrument;
-            pluginContext.position.index = position;
-            pluginContext.position.model = this;
-            auto& plugin = pluginContext.pluginInstance.plugin()->get();
-            std::uint32_t firstOutput = 0;
-            auto [channelGroupType, channelCountInGroup] = *mixer_.channelGroupTypeAndChannelCountAt(channelListType_, position);
-            FOR_RANGE0(i, plugin.audioOutputGroupCount())
-            {
-                auto& group = plugin.audioOutputGroupAt(i)->get();
-                if(group.isMain() && group.type() == channelGroupType && group.channelCount() == channelCountInGroup)
-                {
-                    firstOutput = i;
-                    break;
-                }
-            }
-            {
-                auto contextUserData = std::make_unique<PluginContextUserData>(
-                    pluginContext, pluginInfo.name
-                );
-                pluginContext.userData = YADAW::Util::createPMRUniquePtr(
-                    std::move(contextUserData)
-                );
-            }
-            auto& userData = *static_cast<PluginContextUserData*>(
-                pluginContext.userData.get()
-            );
-            if(auto pluginWindow = pluginContext.editor)
-            {
-                pluginWindow->setTitle(pluginInfo.name);
-                userData.pluginWindowConnection = QObject::connect(
-                    pluginWindow, &QWindow::visibleChanged,
-                    [this, position](bool visible)
-                    {
-                        dataChanged(this->index(position), this->index(position),
-                            {Role::InstrumentWindowVisible}
-                        );
-                    }
-                );
-            }
-            auto genericEditor = pluginContext.genericEditor;
-            genericEditor->setTitle(pluginInfo.name);
-            userData.genericEditorWindowConnection = QObject::connect(
-                genericEditor, &QWindow::visibleChanged,
-                [this, position](bool visible)
-                {
-                    dataChanged(this->index(position), this->index(position),
-                        {Role::InstrumentGenericEditorVisible}
-                    );
-                }
-            );
-            genericEditor->setProperty(
-                "parameterListModel",
-                QVariant::fromValue<QObject*>(&userData.paramListModel)
-            );
-            auto node = pluginContext.node;
-            auto mixerContext = YADAW::Util::createPMRUniquePtr(
-                std::make_unique<YADAW::Controller::PluginContext>(
-                    std::move(pluginContext)
-                )
-            );
-            auto& engine = YADAW::Controller::AudioEngine::appAudioEngine();
-            YADAW::Controller::appPluginContexts().emplace(mixerContext.get());
-            mixer_.setInstrument(
-                position,
-                node,
-                std::move(mixerContext),
-                firstOutput
-            );
-            if(auto optionalBatchUpdater = mixer_.batchUpdater(); optionalBatchUpdater.has_value())
-            {
-                optionalBatchUpdater->get().addNull();
-            }
-            else
-            {
-                mixer_.connectionUpdated();
-            }
-            dataChanged(this->index(position), this->index(position),
-                {
-                    Role::InstrumentExist,
-                    Role::InstrumentBypassed,
-                    Role::InstrumentName,
-                    Role::InstrumentAudioInputs,
-                    Role::InstrumentAudioOutputs,
-                    Role::InstrumentAudioAuxInputSource,
-                    Role::InstrumentAudioAuxOutputDestination,
-                    Role::InstrumentEventInputs,
-                    Role::InstrumentEventOutputs,
-                    Role::InstrumentHasUI,
-                    Role::InstrumentWindowVisible,
-                    Role::InstrumentGenericEditorVisible,
-                    Role::InstrumentLatency
-                }
-            );
-        }
-    }
-    return ret;
-}
-
-bool MixerChannelListModel::removeInstrument(int position)
-{
-    using YADAW::Audio::Plugin::IAudioPlugin;
-    using YADAW::Audio::Mixer::Mixer;
-    if(position >= 0 && position < mixer_.count(channelListType_)
-       && mixer_.channelInfoAt(channelListType_, position)->get().channelType == Mixer::ChannelType::Instrument
-    )
-    {
-        auto optionalContext = mixer_.getInstrumentContext(position);
-        if(!optionalContext.has_value())
-        {
-            return false;
-        }
-        auto& context = *static_cast<YADAW::Controller::PluginContext*>(optionalContext->get().get());
-        if(!context.pluginInstance.plugin().has_value())
-        {
-            return false;
-        }
-        instrumentAboutToBeRemoved(position);
-        auto& graphWithPDC = mixer_.graph();
-        std::pair<ade::NodeHandle, YADAW::Audio::Mixer::Context> instrument = {ade::NodeHandle(), YADAW::Util::createUniquePtr(nullptr)};
-        {
-            instrument = mixer_.detachInstrument(position);
-            auto deviceWithPDC = graphWithPDC.removeNode(instrument.first);
-            mixer_.connectionUpdated();
-        }
-        YADAW::Controller::appPluginContexts().erase(&context);
-        if(auto window = context.editor)
-        {
-            window->resetGUI();
-            window->setProperty("canClose", QVariant::fromValue<bool>(true));
-            delete window;
-        }
-        auto genericEditor = context.genericEditor;
-        genericEditor->setProperty("destroyingPlugin", QVariant::fromValue(true));
-        delete genericEditor;
-        auto& engine = YADAW::Controller::AudioEngine::appAudioEngine();
-        auto plugin = &context.pluginInstance.plugin()->get();
-        if(auto format = plugin->format(); format == YADAW::Audio::Plugin::PluginFormat::VST3)
-        {
-            auto& pool = YADAW::Controller::appVST3PluginPool();
-            pool.erase(
-                static_cast<YADAW::Audio::Plugin::VST3Plugin*>(plugin)
-            );
-            engine.vst3PluginPool().updateAndGetOld(
-                std::make_unique<YADAW::Controller::VST3PluginPoolVector>(
-                    YADAW::Controller::createPoolVector(pool)
-                ),
-                engine.running()
-            );
-        }
-        else if(format == YADAW::Audio::Plugin::PluginFormat::CLAP)
-        {
-            // TODO: Decouple with `appAudioEngine`
-            //   Since `CLAPPlugin::stopProcessing` has to be called in the
-            //   audio thread, I have to couple this model with
-            //   `appAudioEngine`.
-            auto clapPlugin = static_cast<YADAW::Audio::Plugin::CLAPPlugin*>(plugin);
-            auto& engine = YADAW::Controller::AudioEngine::appAudioEngine();
-            engine.clapPluginToSetProcess().updateAndGetOld(
-                std::make_unique<YADAW::Controller::CLAPPluginToSetProcessVector>(
-                    1, std::make_pair(clapPlugin, false)
-                ),
-                engine.running()
-            );
-            auto& pool = YADAW::Controller::appCLAPPluginPool();
-            pool.erase(
-                static_cast<YADAW::Audio::Plugin::CLAPPlugin*>(plugin)
-            );
-            engine.clapPluginPool().updateAndGetOld(
-                std::make_unique<YADAW::Controller::CLAPPluginPoolVector>(
-                    YADAW::Controller::createPoolVector(pool)
-                ),
-                engine.running()
-            );
-        }
-        instrument.second.reset();
-        dataChanged(this->index(position), this->index(position),
-            {
-                Role::InstrumentExist,
-                Role::InstrumentBypassed,
-                Role::InstrumentName,
-                Role::InstrumentAudioInputs,
-                Role::InstrumentAudioOutputs,
-                Role::InstrumentAudioAuxInputSource,
-                Role::InstrumentAudioAuxOutputDestination,
-                Role::InstrumentEventInputs,
-                Role::InstrumentEventOutputs,
-                Role::InstrumentHasUI,
-                Role::InstrumentWindowVisible,
-                Role::InstrumentGenericEditorVisible,
-                Role::InstrumentLatency
-            }
-        );
-        return true;
-    }
-    return false;
-}
-
 int MixerChannelListModel::getIndexOfId(const QString& id) const
 {
     bool converted = false;
@@ -1226,18 +1022,6 @@ int MixerChannelListModel::getIndexOfId(const QString& id) const
         }
     }
     return -1;
-}
-
-bool MixerChannelListModel::hasMute() const
-{
-    return mixer_.hasMute(channelListType_);
-}
-
-void MixerChannelListModel::unmuteAll()
-{
-    mixer_.unmute(channelListType_);
-    dataChanged(index(0), index(itemCount() - 1), {Role::Mute});
-    hasMuteChanged();
 }
 
 bool MixerChannelListModel::isComparable(int roleIndex) const
@@ -1387,96 +1171,6 @@ void MixerChannelListModel::instrumentLatencyUpdated(std::uint32_t index) const
     }
 }
 
-void MixerChannelListModel::updateInstrumentIOConfig(std::uint32_t index)
-{
-    if(index < itemCount()
-        && mixer_.channelInfoAt(channelListType_, index)->get().channelType == YADAW::Audio::Mixer::Mixer::ChannelType::Instrument
-    )
-    {
-        auto& context = mixer_.getInstrumentContext(index)->get();
-        auto& pluginContext = *static_cast<YADAW::Controller::PluginContext*>(context.get());
-        auto& pluginContextUserData = *static_cast<PluginContextUserData*>(
-            pluginContext.userData.get()
-        );
-        auto& graphWithPDC = mixer_.graph();
-        auto& graph = graphWithPDC.graph();
-        auto instrumentNode = pluginContext.node;
-        struct Point
-        {
-            std::uint32_t fromChannelGroupIndex;
-            std::uint32_t toChannelGroupIndex;
-            ade::NodeHandle node;
-        };
-        std::vector<Point> inputPoints;
-        std::vector<Point> outputPoints;
-        auto inEdges = instrumentNode->inEdges();
-        auto size = inEdges.size();
-        inputPoints.reserve(size);
-        for(const auto& edgeHandle: inEdges)
-        {
-            const auto& edgeData = graph.getEdgeData(edgeHandle);
-            inputPoints.emplace_back(
-                Point {
-                    edgeData.fromChannel,
-                    edgeData.toChannel,
-                    edgeHandle->srcNode()
-                }
-            );
-        }
-        auto outEdges = instrumentNode->outEdges();
-        size = outEdges.size();
-        outputPoints.reserve(size);
-        for(const auto& edgeHandle: outEdges)
-        {
-            const auto& edgeData = graph.getEdgeData(edgeHandle);
-            outputPoints.emplace_back(
-                Point {
-                    edgeData.fromChannel,
-                    edgeData.toChannel,
-                    edgeHandle->dstNode()
-                }
-            );
-        }
-        auto instrumentIsBypassed = mixer_.isInstrumentBypassed(index);
-        setData(this->index(index), QVariant::fromValue<bool>(true),
-            IMixerChannelListModel::Role::InstrumentBypassed
-        );
-        auto process = graph.getNodeData(instrumentNode).process;
-        auto device = process.device();
-        if(device->audioInputGroupCount() > 1)
-        {
-            auto multiInput = static_cast<YADAW::Audio::Engine::MultiInputDeviceWithPDC*>(device);
-            process = multiInput->process();
-            device = process.device();
-        }
-        {
-            auto disposingDevice = graphWithPDC.removeNode(instrumentNode);
-            YADAW::Controller::AudioEngine::mixerConnectionUpdatedCallback(mixer_);
-        }
-        auto plugin = static_cast<YADAW::Audio::Plugin::IAudioPlugin*>(device);
-        auto status = plugin->status();
-        // TODO: Start/stop processing plugins on audio thread if needed
-        plugin->stopProcessing();
-        plugin->deactivate();
-        pluginContextUserData.audioInputs.reset();
-        pluginContextUserData.audioOutputs.reset();
-        if(status >= YADAW::Audio::Plugin::IAudioPlugin::Status::Activated)
-        {
-            plugin->activate();
-        }
-        if(status >= YADAW::Audio::Plugin::IAudioPlugin::Status::Processing)
-        {
-            // TODO: Start/stop processing plugins on audio thread if needed
-            plugin->startProcessing();
-        }
-        pluginContext.node = graphWithPDC.addNode(process);
-        // TODO: Restore additional connections
-        setData(this->index(index), QVariant::fromValue<bool>(instrumentIsBypassed),
-            IMixerChannelListModel::Role::InstrumentBypassed
-        );
-    }
-}
-
 void MixerChannelListModel::onMainInputChanged(
     std::uint32_t index, YADAW::Entity::IAudioIOPosition* position)
 {
@@ -1500,49 +1194,6 @@ void MixerChannelListModel::onMainOutputChanged(
     {
         mainOutput_[index] = position;
         dataChanged(this->index(index), this->index(index), {Role::OutputDestination});
-    }
-}
-
-void MixerChannelListModel::updateInstrumentConnections(std::uint32_t from)
-{
-    FOR_RANGE(i, from, itemCount())
-    {
-        auto optionalContext = mixer_.getInstrumentContext(i);
-        if(optionalContext.has_value())
-        {
-            auto& pluginContext = *static_cast<YADAW::Controller::PluginContext*>(optionalContext->get().get());
-            auto& pluginContextUserData = *static_cast<PluginContextUserData*>(pluginContext.userData.get());
-            if(pluginContext.editor)
-            {
-                QObject::disconnect(
-                    pluginContextUserData.pluginWindowConnection
-                );
-                pluginContextUserData.pluginWindowConnection = QObject::connect(
-                    pluginContext.editor,
-                    &QWindow::visibleChanged,
-                    [this, i](bool visible)
-                    {
-                        dataChanged(this->index(i), this->index(i),
-                            {Role::InstrumentWindowVisible}
-                        );
-                    }
-                );
-            }
-            QObject::disconnect(
-                pluginContextUserData.genericEditorWindowConnection
-            );
-            pluginContextUserData.genericEditorWindowConnection = QObject::connect(
-                pluginContext.genericEditor,
-                &QWindow::visibleChanged,
-                [this, i](bool visible)
-                {
-                    dataChanged(this->index(i), this->index(i),
-                        {Role::InstrumentGenericEditorVisible}
-                    );
-                }
-            );
-            pluginContext.position.index = i;
-        }
     }
 }
 }

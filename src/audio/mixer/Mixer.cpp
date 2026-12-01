@@ -116,28 +116,6 @@ std::uint32_t Mixer::count(ChannelListType type) const
     return channelFaders_[type].size();
 }
 
-OptionalRef<const YADAW::Audio::Mixer::PolarityInverter> Mixer::polarityInverterAt(
-    ChannelListType type, std::uint32_t index) const
-{
-    if(auto& polarityInverters = channelPolarityInverters_[type];
-        index < polarityInverters.size())
-    {
-        return {*polarityInverters[index].first};
-    }
-    return std::nullopt;
-}
-
-OptionalRef<YADAW::Audio::Mixer::PolarityInverter> Mixer::polarityInverterAt(
-    ChannelListType type, std::uint32_t index)
-{
-    if(auto& polarityInverters = channelPolarityInverters_[type];
-        index < polarityInverters.size())
-    {
-        return {*polarityInverters[index].first};
-    }
-    return std::nullopt;
-}
-
 OptionalRef<const Mixer::ChannelInfo> Mixer::channelInfoAt(ChannelListType type, std::uint32_t index) const
 {
     if(auto& channelInfos = channelInfos_[type]; index < channelInfos.size())
@@ -152,60 +130,6 @@ OptionalRef<Mixer::ChannelInfo> Mixer::channelInfoAt(ChannelListType type, std::
     if(auto& channelInfos = channelInfos_[type]; index < channelInfos.size())
     {
         return channelInfos[index];
-    }
-    return std::nullopt;
-}
-
-OptionalRef<const VolumeFader> Mixer::volumeFaderAt(ChannelListType type, std::uint32_t index) const
-{
-    if(auto& faders = channelFaders_[type]; index < faders.size())
-    {
-        return *faders[index].first;
-    }
-    return std::nullopt;
-}
-
-OptionalRef<VolumeFader> Mixer::volumeFaderAt(ChannelListType type, std::uint32_t index)
-{
-    if(auto& faders = channelFaders_[type]; index < faders.size())
-    {
-        return *faders[index].first;
-    }
-    return std::nullopt;
-}
-
-OptionalRef<const YADAW::Audio::Util::Mute> Mixer::muteAt(ChannelListType type, std::uint32_t index) const
-{
-    if(auto& mutes = channelMutes_[type]; index < mutes.size())
-    {
-        return *mutes[index].first;
-    }
-    return std::nullopt;
-}
-
-OptionalRef<YADAW::Audio::Util::Mute> Mixer::muteAt(ChannelListType type, std::uint32_t index)
-{
-    if(auto& mutes = channelMutes_[type]; index < mutes.size())
-    {
-        return *mutes[index].first;
-    }
-    return std::nullopt;
-}
-
-OptionalRef<const Meter> Mixer::meterAt(ChannelListType type, std::uint32_t index) const
-{
-    if(auto& meters = channelMeters_[type]; index < meters.size())
-    {
-        return *meters[index].first;
-    }
-    return std::nullopt;
-}
-
-OptionalRef<Meter> Mixer::meterAt(ChannelListType type, std::uint32_t index)
-{
-    if(auto& meters = channelMeters_[type]; index < meters.size())
-    {
-        return *meters[index].first;
     }
     return std::nullopt;
 }
@@ -241,35 +165,6 @@ std::optional<std::uint32_t> Mixer::getChannelIndexOfId(ChannelListType type, ID
         return {it->index};
     }
     return std::nullopt;
-}
-
-bool Mixer::hasMute(ChannelListType type) const
-{
-    return std::ranges::any_of(
-        channelMutes_[type],
-       [](const MuteAndNode& muteAndNode)
-       {
-           return muteAndNode.first->getMute();
-       }
-    );
-}
-
-void Mixer::unmute(ChannelListType type)
-{
-    std::ranges::for_each(
-        channelMutes_[type],
-        [](MuteAndNode& muteAndNode)
-        {
-            muteAndNode.first->setMute(false);
-        }
-    );
-}
-
-void Mixer::unmute()
-{
-    unmute(ChannelListType::AudioHardwareInputList);
-    unmute(ChannelListType::RegularList);
-    unmute(ChannelListType::AudioHardwareOutputList);
 }
 
 bool Mixer::remove(ChannelListType type, std::uint32_t index, std::uint32_t removeCount)
@@ -1353,145 +1248,6 @@ bool Mixer::appendChannels(
 {
     return insertChannels(
         this->count(ChannelListType::RegularList), count, channelType, channelGroupType, channelCountInGroup);
-}
-
-ade::NodeHandle Mixer::getInstrument(std::uint32_t index) const
-{
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument)
-    {
-        return inputDevices_[index].second;
-    }
-    return {};
-}
-
-OptionalRef<const Context> Mixer::getInstrumentContext(std::uint32_t index) const
-{
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument
-        && instrumentContexts_[index])
-    {
-        return instrumentContexts_[index];
-    }
-    return {};
-}
-
-OptionalRef<Context> Mixer::getInstrumentContext(std::uint32_t index)
-{
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument
-        && instrumentContexts_[index])
-    {
-        return instrumentContexts_[index];
-    }
-    return {};
-}
-
-std::optional<std::uint32_t> Mixer::getInstrumentMainOutputChannelGroupIndex(std::uint32_t index) const
-{
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument
-        && instrumentContexts_[index])
-    {
-        return instrumentOutputChannelIndex_[index];
-    }
-    return {};
-}
-
-bool Mixer::setInstrument(
-    std::uint32_t index, ade::NodeHandle nodeHandle,
-    std::uint32_t outputChannelIndex)
-{
-    auto ret = false;
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument
-        && nodeHandle != nullptr
-        && inputDevices_[index].second == nullptr)
-    {
-        auto device = graph_.getNodeData(nodeHandle).process.device();
-        auto polarityInverterNode = polarityInverters_[index].second;
-        if(outputChannelIndex < device->audioOutputGroupCount())
-        {
-            ret = graph_.connect(nodeHandle, polarityInverterNode, outputChannelIndex, 0).has_value();
-            if(ret)
-            {
-                inputDevices_[index].second = nodeHandle;
-                instrumentBypassed_[index] = false;
-                instrumentOutputChannelIndex_[index] = outputChannelIndex;
-            }
-        }
-    }
-    return ret;
-}
-
-bool Mixer::setInstrument(
-    std::uint32_t index, ade::NodeHandle nodeHandle, Context&& context,
-    std::uint32_t outputChannelIndex)
-{
-    auto ret = setInstrument(index, nodeHandle, outputChannelIndex);
-    if(ret)
-    {
-        instrumentContexts_[index] = std::move(context);
-    }
-    return ret;
-}
-
-std::pair<ade::NodeHandle, Context> Mixer::detachInstrument(std::uint32_t index)
-{
-    if(index < count(ChannelListType::RegularList)
-        && inputDevices_[index].second != nullptr
-        && channelInfo_[index].channelType == ChannelType::Instrument)
-    {
-        auto instrumentNode = inputDevices_[index].second;
-        auto polarityInverterNode = polarityInverters_[index].second;
-        graph_.disconnect(polarityInverterNode->inEdges().front());
-        inputDevices_[index].second = nullptr;
-        return std::make_pair(
-            std::move(instrumentNode),
-            std::move(instrumentContexts_[index])
-        );
-    }
-    return std::make_pair(ade::NodeHandle(), YADAW::Util::createUniquePtr(nullptr));
-}
-
-bool Mixer::isInstrumentBypassed(std::uint32_t index) const
-{
-    if(index < count(ChannelListType::RegularList))
-    {
-        return instrumentBypassed_[index];
-    }
-    return false;
-}
-
-void Mixer::setInstrumentBypass(std::uint32_t index, bool bypass)
-{
-    if(index < count(ChannelListType::RegularList)
-        && channelInfo_[index].channelType == ChannelType::Instrument
-        && inputDevices_[index].second != nullptr)
-    {
-        if(instrumentBypassed_[index] != bypass)
-        {
-            if(bypass)
-            {
-                for(const auto& edge: inputDevices_[index].second->outEdges())
-                {
-                    if(edge->dstNode() == polarityInverters_[index].second)
-                    {
-                        graph_.disconnect(edge);
-                        break;
-                    }
-                }
-            }
-            else
-            {
-                graph_.connect(
-                    inputDevices_[index].second, polarityInverters_[index].second,
-                    instrumentOutputChannelIndex_[index], 0
-                );
-            }
-            instrumentBypassed_[index] = bypass;
-        }
-    }
 }
 
 void Mixer::setConnectionUpdatedCallback(

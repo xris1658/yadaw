@@ -140,6 +140,13 @@ public:
         AudioHardwareInput,
         AudioHardwareOutput
     };
+    class Component
+    {
+    public:
+        virtual std::uint32_t getType() const = 0;
+        virtual void* getComponentObject() = 0;
+        virtual const void* getComponentObject() const = 0;
+    };
     struct ChannelInfo
     {
         QString name;
@@ -241,22 +248,12 @@ public:
     YADAW::Audio::Engine::Extension::NameTag& nameTag();
 public: // TODO: Add API with `ChannelListType` to remove redundant codes
     std::uint32_t count(ChannelListType type) const;
-    OptionalRef<const YADAW::Audio::Mixer::PolarityInverter> polarityInverterAt(ChannelListType type, std::uint32_t index) const;
-    OptionalRef<      YADAW::Audio::Mixer::PolarityInverter> polarityInverterAt(ChannelListType type, std::uint32_t index);
     OptionalRef<const ChannelInfo> channelInfoAt(ChannelListType type, std::uint32_t index) const;
     OptionalRef<      ChannelInfo> channelInfoAt(ChannelListType type, std::uint32_t index);
-    OptionalRef<const VolumeFader> volumeFaderAt(ChannelListType type, std::uint32_t index) const;
-    OptionalRef<      VolumeFader> volumeFaderAt(ChannelListType type, std::uint32_t index);
-    OptionalRef<const YADAW::Audio::Util::Mute> muteAt(ChannelListType type, std::uint32_t index) const;
-    OptionalRef<      YADAW::Audio::Util::Mute> muteAt(ChannelListType type, std::uint32_t index);
-    OptionalRef<const Meter> meterAt(ChannelListType type, std::uint32_t index) const;
-    OptionalRef<      Meter> meterAt(ChannelListType type, std::uint32_t index);
     std::optional<std::pair<YADAW::Audio::Base::ChannelGroupType, std::uint32_t>> channelGroupTypeAndChannelCountAt(ChannelListType type, std::uint32_t index) const;
     std::optional<IDGen::ID> idAt(ChannelListType type, std::uint32_t index) const;
     std::optional<std::uint32_t> getChannelIndexOfId(ChannelListType type, IDGen::ID id) const;
-    bool hasMute(ChannelListType type) const;
-    void unmute(ChannelListType type);
-    void unmute();
+    std::uint32_t componentCount(ChannelListType type, std::uint32_t index) const;
 public:
     bool remove(ChannelListType type, std::uint32_t index, std::uint32_t removeCount = 1);
     void clear(ChannelListType type);
@@ -290,25 +287,6 @@ public:
         YADAW::Audio::Base::ChannelGroupType channelGroupType,
         std::uint32_t channelCountInGroup = 0
     );
-public:
-    ade::NodeHandle getInstrument(std::uint32_t index) const;
-    OptionalRef<const Context> getInstrumentContext(std::uint32_t index) const;
-    OptionalRef<Context> getInstrumentContext(std::uint32_t index);
-    std::optional<std::uint32_t> getInstrumentMainOutputChannelGroupIndex(std::uint32_t index) const;
-    // Set a node as instrument of the channel. Only works if no instrument node
-    // is set.
-    bool setInstrument(std::uint32_t index,
-    ade::NodeHandle nodeHandle, std::uint32_t outputChannelIndex);
-    // Set a node as instrument of the channel and manage its context.
-    // Only works if no instrument node is set.
-    bool setInstrument(std::uint32_t index, ade::NodeHandle nodeHandle,
-        Context&& context, std::uint32_t outputChannelIndex);
-    // Detach an instrument node from its position and return its context (if
-    // one is set). The context returned from this function is not managed by
-    // `Mixer` anymore. Note that the detaching node is not removed.
-    std::pair<ade::NodeHandle, Context> detachInstrument(std::uint32_t index);
-    bool isInstrumentBypassed(std::uint32_t index) const;
-    void setInstrumentBypass(std::uint32_t index, bool bypass);
 public:
     // `Mixer` will invoke this callback ONLY if batch disposer is not assigned
     // (i.e. `Mixer::setBatchUpdater` is not called).
