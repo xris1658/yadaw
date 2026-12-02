@@ -15,7 +15,6 @@ void blankInsertAboutToBeRemovedCallback(Inserts& sender, std::uint32_t index, s
 void blankInsertRemovedCallback(Inserts& sender, std::uint32_t index, std::uint32_t removeCount) {}
 
 Inserts::Inserts(YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
-    IDGen& auxInputIDGen, IDGen& auxOutputIDGen,
     ade::NodeHandle inNode, ade::NodeHandle outNode,
     std::uint32_t inChannelGroupIndex, std::uint32_t outChannelGroupIndex,
     YADAW::Util::BatchUpdater* batchUpdater):
@@ -23,7 +22,6 @@ Inserts::Inserts(YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
     graph_(graph),
     inNode_(std::move(inNode)), outNode_(std::move(outNode)),
     inChannelGroupIndex_(inChannelGroupIndex), outChannelGroupIndex_(outChannelGroupIndex),
-    auxInputIDGen_(&auxInputIDGen), auxOutputIDGen_(&auxOutputIDGen),
     connectionUpdatedCallback_(blankConnectionUpdatedCallback),
     batchUpdater_(batchUpdater),
     insertCallbackUserData_(YADAW::Util::createUniquePtr(nullptr)),
@@ -146,42 +144,6 @@ std::optional<std::uint32_t> Inserts::insertOutputChannelGroupIndexAt(std::uint3
     if(index < insertCount())
     {
         return {channelGroupIndices_[index].second};
-    }
-    return std::nullopt;
-}
-
-std::optional<IDGen::ID> Inserts::insertAuxInputID(
-    std::uint32_t insertIndex, std::uint32_t channelGroupIndex) const
-{
-    if(insertIndex < insertCount()
-        && channelGroupIndex <= auxInputIDs_[insertIndex].size())
-    {
-        if(channelGroupIndex > channelGroupIndices_[insertIndex].first)
-        {
-            return {auxInputIDs_[insertIndex][channelGroupIndex - 1]};
-        }
-        else if(channelGroupIndex < channelGroupIndices_[insertIndex].first)
-        {
-            return {auxInputIDs_[insertIndex][channelGroupIndex]};
-        }
-    }
-    return std::nullopt;
-}
-
-std::optional<IDGen::ID> Inserts::insertAuxOutputID(
-    std::uint32_t insertIndex, std::uint32_t channelGroupIndex) const
-{
-    if(insertIndex < insertCount()
-        && channelGroupIndex <= auxInputIDs_[insertIndex].size())
-    {
-        if(channelGroupIndex > channelGroupIndices_[insertIndex].second)
-        {
-            return {auxInputIDs_[insertIndex][channelGroupIndex - 1]};
-        }
-        else if(channelGroupIndex < channelGroupIndices_[insertIndex].second)
-        {
-            return {auxInputIDs_[insertIndex][channelGroupIndex]};
-        }
     }
     return std::nullopt;
 }
@@ -414,28 +376,6 @@ bool Inserts::insert(const ade::NodeHandle& nodeHandle,
             std::make_pair(inChannel, outChannel)
         );
         setBypassed(position, false);
-        auto& inputIDs = *auxInputIDs_.emplace(
-            auxInputIDs_.begin() + position
-        );
-        auto& outputIDs = *auxOutputIDs_.emplace(
-            auxOutputIDs_.begin() + position
-        );
-        inputIDs.reserve(device->audioInputGroupCount() - 1);
-        outputIDs.reserve(device->audioOutputGroupCount() - 1);
-        std::generate_n(
-            std::back_inserter(inputIDs), device->audioInputGroupCount() - 1,
-            [this]()
-            {
-                return (*auxInputIDGen_)();
-            }
-        );
-        std::generate_n(
-            std::back_inserter(outputIDs), device->audioOutputGroupCount() - 1,
-            [this]()
-            {
-                return (*auxOutputIDGen_)();
-            }
-        );
         if(batchUpdater_)
         {
             batchUpdater_->addNull();
@@ -484,14 +424,6 @@ YADAW::Util::StatefulCoroutine<bool> Inserts::coRemove(
         contexts_.erase(
             contexts_.begin() + position,
             contexts_.begin() + position + removeCount
-        );
-        auxInputIDs_.erase(
-            auxInputIDs_.begin() + position,
-            auxInputIDs_.begin() + position + removeCount
-        );
-        auxOutputIDs_.erase(
-            auxOutputIDs_.begin() + position,
-            auxOutputIDs_.begin() + position + removeCount
         );
         nodes_.erase(nodes_.begin() + position,
             nodes_.begin() + position + removeCount);

@@ -106,29 +106,6 @@ void mixerMainOutputChanged(const YADAW::Audio::Mixer::Mixer& sender,
     auto destAsPosition = getInputPosition(models, dest);
     model.mainOutputChanged(regularChannelIndex, destAsPosition);
 }
-void mixerAuxInputChanged(const YADAW::Audio::Mixer::Mixer& sender,
-    const YADAW::Audio::Mixer::Mixer::PluginAuxIOPosition& auxInput)
-{
-    // TODO
-}
-
-void mixerAuxOutputAdded(const YADAW::Audio::Mixer::Mixer& sender,
-    YADAW::Audio::Mixer::Mixer::AuxOutputAddedCallbackArgs args)
-{
-    // TODO
-}
-
-void mixerAuxOutputDestinationChanged(const YADAW::Audio::Mixer::Mixer& sender,
-    YADAW::Audio::Mixer::Mixer::AuxOutputDestinationChangedCallbackArgs args)
-{
-    // TODO
-}
-
-void mixerAuxOutputRemoved(const YADAW::Audio::Mixer::Mixer& sender,
-    YADAW::Audio::Mixer::Mixer::AuxOutputRemovedCallbackArgs args)
-{
-    // TODO
-}
 
 MixerChannelListModels::MixerChannelListModels(YADAW::Audio::Mixer::Mixer& mixer):
     mixerChannels {
@@ -139,10 +116,6 @@ MixerChannelListModels::MixerChannelListModels(YADAW::Audio::Mixer::Mixer& mixer
 {
     mixer.setMainInputChangedCallback(&mixerMainInputChanged);
     mixer.setMainOutputChangedCallback(&mixerMainOutputChanged);
-    mixer.setAuxInputChangedCallback(&mixerAuxInputChanged);
-    mixer.setAuxOutputAddedCallback(&mixerAuxOutputAdded);
-    mixer.setAuxOutputDestinationChangedCallback(&mixerAuxOutputDestinationChanged);
-    mixer.setAuxOutputRemovedCallback(&mixerAuxOutputRemoved);
 }
 
 const YADAW::Audio::Mixer::Mixer& MixerChannelListModels::mixer() const

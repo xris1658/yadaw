@@ -74,11 +74,7 @@ Mixer::Mixer():
         &Impl::blankPreInsertChannelCallback
     },
     mainInputChangedCallback_(&Impl::blankMainInputChangedCallback),
-    mainOutputChangedCallback_(&Impl::blankMainOutputChangedCallback),
-    auxInputChangedCallback_(&Impl::blankAuxInputChangedCallback),
-    auxOutputAddedCallback_(&Impl::blankAuxOutputAddedCallback),
-    auxOutputDestinationChangedCallback_(Impl::blankAuxOutputDestinationChangedCallback),
-    auxOutputRemovedCallback_(&Impl::blankAuxOutputRemovedCallback)
+    mainOutputChangedCallback_(&Impl::blankMainOutputChangedCallback)
 {}
 
 const YADAW::Audio::Engine::AudioDeviceGraphWithPDC& Mixer::graph() const
@@ -1004,7 +1000,7 @@ bool Mixer::insertChannels(
         {
             postFaderInserts.emplace_back(
                 std::make_unique<YADAW::Audio::Mixer::Inserts>(
-                    graph_, auxInputIdGen_, auxOutputIdGen_,
+                    graph_,
                     fadersAndNode[i].second, metersAndNode[i].second, 0, 0, batchUpdater_
                 )
             );
@@ -1125,7 +1121,7 @@ bool Mixer::insertChannels(
         {
             preFaderInserts.emplace_back(
                 std::make_unique<YADAW::Audio::Mixer::Inserts>(
-                    graph_, auxInputIdGen_, auxOutputIdGen_,
+                    graph_,
                     polarityInvertersAndNode[i].second, mutesAndNode[i].second,
                     0, 0, batchUpdater_
                 )
@@ -1315,46 +1311,6 @@ void Mixer::resetMainInputChangedCallback()
 void Mixer::resetMainOutputChangedCallback()
 {
     mainOutputChangedCallback_ = &Impl::blankMainOutputChangedCallback;
-}
-
-void Mixer::setAuxInputChangedCallback(std::function<AuxInputChangedCallback>&& callback)
-{
-    auxInputChangedCallback_ = std::move(callback);
-}
-
-void Mixer::setAuxOutputAddedCallback(std::function<AuxOutputAddedCallback>&& callback)
-{
-    auxOutputAddedCallback_ = std::move(callback);
-}
-
-void Mixer::setAuxOutputDestinationChangedCallback(std::function<AuxOutputDestinationChangedCallback>&& callback)
-{
-    auxOutputDestinationChangedCallback_ = std::move(callback);
-}
-
-void Mixer::setAuxOutputRemovedCallback(std::function<AuxOutputRemovedCallback>&& callback)
-{
-    auxOutputRemovedCallback_ = std::move(callback);
-}
-
-void Mixer::resetAuxInputChangedCallback()
-{
-    auxInputChangedCallback_ = &Impl::blankAuxInputChangedCallback;
-}
-
-void Mixer::resetAuxOutputAddedCallback()
-{
-    auxOutputAddedCallback_ = &Impl::blankAuxOutputAddedCallback;
-}
-
-void Mixer::resetAuxOutputDestinationChangedCallback()
-{
-    auxOutputDestinationChangedCallback_ = &Impl::blankAuxOutputDestinationChangedCallback;
-}
-
-void Mixer::resetAuxOutputRemovedCallback()
-{
-    auxOutputRemovedCallback_ = &Impl::blankAuxOutputRemovedCallback;
 }
 
 OptionalRef<YADAW::Util::BatchUpdater> Mixer::batchUpdater()

@@ -29,7 +29,6 @@ public:
     using ConnectionUpdatedCallback = void(const Inserts&);
 public:
     Inserts(YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
-        IDGen& auxInputIDGen, IDGen& auxOutputIDGen,
         ade::NodeHandle inNode, ade::NodeHandle outNode,
         std::uint32_t inChannelGroupIndex, std::uint32_t outChannelGroupIndex,
         YADAW::Util::BatchUpdater* batchUpdater = nullptr);
@@ -45,10 +44,6 @@ public:
     std::optional<bool> insertBypassed(std::uint32_t index) const;
     std::optional<std::uint32_t> insertInputChannelGroupIndexAt(std::uint32_t index) const;
     std::optional<std::uint32_t> insertOutputChannelGroupIndexAt(std::uint32_t index) const;
-    std::optional<IDGen::ID> insertAuxInputID(
-        std::uint32_t insertIndex, std::uint32_t channelGroupIndex) const;
-    std::optional<IDGen::ID> insertAuxOutputID(
-        std::uint32_t insertIndex, std::uint32_t channelGroupIndex) const;
     const ade::NodeHandle& inNode() const;
     const ade::NodeHandle& outNode() const;
     std::uint32_t inChannelGroupIndex() const;
@@ -116,10 +111,6 @@ private:
     std::vector<Context> contexts_;
     std::vector<bool> bypassed_;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> channelGroupIndices_;
-    std::vector<std::vector<IDGen::ID>> auxInputIDs_;
-    std::vector<std::vector<IDGen::ID>> auxOutputIDs_;
-    IDGen* auxInputIDGen_ = nullptr;
-    IDGen* auxOutputIDGen_ = nullptr;
     ConnectionUpdatedCallback* connectionUpdatedCallback_;
     YADAW::Util::BatchUpdater* batchUpdater_;
     mutable YADAW::Util::PMRUniquePtr<void> insertCallbackUserData_;

@@ -303,14 +303,6 @@ public:
     void setMainOutputChangedCallback(std::function<MainIOChangedCallback>&& callback);
     void resetMainInputChangedCallback();
     void resetMainOutputChangedCallback();
-    void setAuxInputChangedCallback(std::function<AuxInputChangedCallback>&& callback);
-    void setAuxOutputAddedCallback(std::function<AuxOutputAddedCallback>&& callback);
-    void setAuxOutputDestinationChangedCallback(std::function<AuxOutputDestinationChangedCallback>&& callback);
-    void setAuxOutputRemovedCallback(std::function<AuxOutputRemovedCallback>&& callback);
-    void resetAuxInputChangedCallback();
-    void resetAuxOutputAddedCallback();
-    void resetAuxOutputDestinationChangedCallback();
-    void resetAuxOutputRemovedCallback();
 public:
     OptionalRef<YADAW::Util::BatchUpdater> batchUpdater();
     void setBatchUpdater(YADAW::Util::BatchUpdater& batchUpdater);
@@ -545,9 +537,6 @@ private:
     // Audio hardware output channels
     Vec<SummingAndNode> audioOutputSummings_;
 
-    IDGen auxInputIdGen_;
-    IDGen auxOutputIdGen_;
-
     ConnectionUpdatedCallback* connectionUpdatedCallback_;
     std::function<PreInsertChannelCallback> preInsertChannelCallback_[3];
     std::function<PreInsertChannelCallback>& preInsertAudioInputChannelCallback_  = preInsertChannelCallback_[AudioHardwareInputList];
@@ -555,10 +544,6 @@ private:
     std::function<PreInsertChannelCallback>& preInsertAudioOutputChannelCallback_ = preInsertChannelCallback_[AudioHardwareOutputList];
     std::function<MainIOChangedCallback> mainInputChangedCallback_;
     std::function<MainIOChangedCallback> mainOutputChangedCallback_;
-    std::function<AuxInputChangedCallback> auxInputChangedCallback_;
-    std::function<AuxOutputAddedCallback> auxOutputAddedCallback_;
-    std::function<AuxOutputDestinationChangedCallback> auxOutputDestinationChangedCallback_;
-    std::function<AuxOutputRemovedCallback> auxOutputRemovedCallback_;
     std::function<DeviceFactoryType<VolumeFader>> volumeFaderFactory_;
     std::function<DeviceFactoryType<Meter>> meterFactory_;
 
