@@ -11,10 +11,10 @@
 
 namespace YADAW::Audio::Engine
 {
-// `NodeSet` manages part of an `AudioDeviceGraphBase` and provide extra
-// convenient functions to access and modify the portion so that we don't need
+// `NodeSet` manages multiple nodes as one logical entity and provide extra
+// convenient functions to access and modify inner nodes for things that need us
 // to subclass `IAudioDevice` and manually maintain a graph-like mechanism
-// inside it.
+// inside it otherwise.
 // I initially created this class to introduce `YADAW::Audio::Mixer::MiniMix`,
 // but this might solve more problems than I expect:
 // - Plugins that use multichannel speaker arrangements might have different
