@@ -2,6 +2,7 @@
 #define YADAW_SRC_AUDIO_MIXER_MINIMIX
 
 #include "audio/engine/AudioDeviceGraphBase.hpp"
+#include "audio/engine/PDC.hpp"
 #include "audio/mixer/Common.hpp"
 #include "audio/mixer/Inserts.hpp"
 #include "util/OptionalUtil.hpp"
@@ -30,10 +31,31 @@ class MiniMix
 public:
     MiniMix(
         YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
+        YADAW::Audio::Engine::Extension::UpstreamLatency& upstreamLatency,
+        YADAW::Audio::Engine::PDC::Extension& pdcExt,
         YADAW::Audio::Base::ChannelGroupType channelGroupType,
         std::uint32_t channelCountInGroup = 0
     );
+    template<YADAW::Audio::Engine::IsExtension... Extensions>
+    requires requires(YADAW::Audio::Engine::AudioDeviceGraph<Extensions...>& graph)
+    {
+        graph.template getExtension<YADAW::Audio::Engine::Extension::UpstreamLatency>();
+        graph.template getExtension<YADAW::Audio::Engine::PDC::Extension>();
+    }
+    MiniMix(
+        YADAW::Audio::Engine::AudioDeviceGraph<Extensions...>& graph,
+        YADAW::Audio::Base::ChannelGroupType channelGroupType,
+        std::uint32_t channelCountInGroup = 0
+    ):
+    MiniMix(
+        graph,
+        graph.template getExtension<YADAW::Audio::Engine::Extension::UpstreamLatency>(),
+        graph.template getExtension<YADAW::Audio::Engine::PDC::Extension>(),
+        channelGroupType, channelCountInGroup
+    )
+    {}
 public:
+    std::pair<YADAW::Audio::Base::ChannelGroupType, std::uint32_t> type() const;
     std::uint32_t chainCount() const;
     OptionalRef<const YADAW::Audio::Mixer::Inserts> insertsAt(std::uint32_t index) const;
     OptionalRef<      YADAW::Audio::Mixer::Inserts> insertsAt(std::uint32_t index);
@@ -42,16 +64,20 @@ public:
     OptionalRef<const FaderAndNode> faderAt(std::uint32_t index) const;
     OptionalRef<      FaderAndNode> faderAt(std::uint32_t index);
 public:
-    void insertChain(std::uint32_t insertIndex, DeviceAndNode<> inDeviceAndNode);
-    void appendChain(DeviceAndNode<>);
-    void removeChain(std::uint32_t first, std::uint32_t last);
+    bool insertChain(std::uint32_t insertIndex);
+    void appendChain();
+    bool removeChain(std::uint32_t first, std::uint32_t last);
     void clearChain();
 private:
     YADAW::Audio::Engine::AudioDeviceGraphBase* graph_;
+    YADAW::Audio::Engine::Extension::UpstreamLatency* upstreamLatency_;
+    YADAW::Audio::Engine::PDC::Extension* pdcExt_;
+    std::vector<PolarityInverterAndNode> polarityInverters_;
     std::vector<std::unique_ptr<Inserts>> inserts_;
     std::vector<MuteAndNode> mutes_;
     std::vector<FaderAndNode> faders_;
-    SummingAndNode summing_;
+    std::unique_ptr<YADAW::Audio::Util::Summing> summing_;
+    std::variant<ade::NodeHandle, YADAW::Audio::Engine::PDC> summingNodeOrPDC_;
 };
 }
 

@@ -13,6 +13,9 @@
 #include <ade/node.hpp>
 #include <ade/handle.hpp>
 
+#include <concepts>
+#include <type_traits>
+
 namespace YADAW::Audio::Mixer
 {
 template<typename T = YADAW::Audio::Device::IAudioDevice>
@@ -24,6 +27,21 @@ using MeterAndNode            = DeviceAndNode<YADAW::Audio::Mixer::Meter>;
 using FaderAndNode            = DeviceAndNode<YADAW::Audio::Mixer::VolumeFader>;
 using SummingAndNode          = DeviceAndNode<YADAW::Audio::Util::Summing>;
 using MuteAndNode             = DeviceAndNode<YADAW::Audio::Util::Mute>;
+
+template<typename T, typename... Args>
+    requires std::derived_from<T, YADAW::Audio::Device::IAudioDevice>
+    && (!std::is_same_v<YADAW::Audio::Device::IAudioDevice, T>)
+DeviceAndNode<T> createDeviceAndNode(
+    YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
+    Args&&... args
+)
+{
+    std::unique_ptr<T> device = std::make_unique<T>(std::forward<Args>(args)...);
+    auto node = graph.addNode(
+        YADAW::Audio::Engine::AudioDeviceProcess(*device)
+    );
+    return {std::move(device), node};
+}
 
 using IDGen = YADAW::Util::AutoIncrementID;
 using Context = YADAW::Util::PMRUniquePtr<void>;
