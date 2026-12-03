@@ -180,50 +180,10 @@ public:
                 <  std::tie(rhs.type, rhs.id);
         }
     };
-    struct PluginAuxIOPosition
-    {
-        ChannelListType channelListType;
-        std::uint32_t channelIndex;
-        enum InChannelPosition { Instrument, Inserts };
-        InChannelPosition inChannelPosition;
-        bool isPreFaderInsert;
-        std::uint32_t insertIndex;
-        std::uint32_t channelGroupIndex;
-    };
-    struct SendPosition
-    {
-        ChannelListType channelListType;
-        std::uint32_t channelIndex;
-        std::uint32_t sendIndex;
-    };
     using ConnectionUpdatedCallback = void(const Mixer&);
     using PreInsertChannelCallbackArgs = struct { std::uint32_t position; std::uint32_t count; };
     using PreInsertChannelCallback = void(const Mixer& sender, PreInsertChannelCallbackArgs args);
     using MainIOChangedCallback = void(const Mixer& sender, std::uint32_t regularChannelIndex);
-    using SendAddedCallback = void(const Mixer& sender, const SendPosition& sendPosition);
-    using SendDestinationChangedCallback = void(const Mixer& sender, const SendPosition& sendPosition);
-    struct SendRemovedCallbackArgs
-    {
-        SendPosition sendPosition;
-        std::uint32_t removeCount;
-    };
-    using SendRemovedCallback = void(const Mixer& sender, SendRemovedCallbackArgs args);
-    using AuxInputChangedCallback = void(const Mixer& sender, const PluginAuxIOPosition& auxInput);
-    struct AuxOutputAddedCallbackArgs
-    {
-        PluginAuxIOPosition auxOutput;
-        std::uint32_t position;
-    };
-    using AuxOutputDestinationChangedCallbackArgs = AuxOutputAddedCallbackArgs;
-    struct AuxOutputRemovedCallbackArgs
-    {
-        PluginAuxIOPosition auxOutput;
-        std::uint32_t position;
-        std::uint32_t removeCount;
-    };
-    using AuxOutputAddedCallback = void(const Mixer& sender, AuxOutputAddedCallbackArgs args);
-    using AuxOutputDestinationChangedCallback = void(const Mixer& sender, AuxOutputDestinationChangedCallbackArgs args);
-    using AuxOutputRemovedCallback = void(const Mixer& sender, AuxOutputRemovedCallbackArgs args);
 private:
     Mixer();
 public:
@@ -308,10 +268,6 @@ public:
     void setBatchUpdater(YADAW::Util::BatchUpdater& batchUpdater);
     void resetBatchUpdater();
 private:
-    static void insertAdded(Inserts& sender, std::uint32_t position);
-    static void insertAboutToBeRemoved(Inserts& sender, std::uint32_t position, std::uint32_t removeCount);
-    static void insertRemoved(Inserts& sender, std::uint32_t position, std::uint32_t removeCount);
-private:
     // Create new summing with more inputs base on the old summing.
     // This function only replicates incoming connections, but does NOT
     // replicate outgoing connections. You have to "move" those connections
@@ -392,10 +348,6 @@ private:
         }
         return std::nullopt;
     }
-    std::tuple<PolarityInverterAndNode, MuteAndNode, FaderAndNode> createSend(
-        ade::NodeHandle fromNode, ade::NodeHandle toNode,
-        std::uint32_t fromChannel, std::uint32_t toChannel
-    );
     // Create new summing base on input edges of old summing.
     // This function only replicates incoming connections, but does NOT
     // replicate outgoing connections. You have to "move" those connections

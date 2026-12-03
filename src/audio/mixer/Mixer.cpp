@@ -17,14 +17,6 @@ void blankPreInsertChannelCallback(const Mixer&, Mixer::PreInsertChannelCallback
 void blankMainInputChangedCallback(const Mixer&, std::uint32_t) {}
 
 void blankMainOutputChangedCallback(const Mixer&, std::uint32_t) {}
-
-void blankAuxInputChangedCallback(const Mixer& sender, const Mixer::PluginAuxIOPosition& auxInput) {}
-
-void blankAuxOutputAddedCallback(const Mixer& sender, Mixer::AuxOutputAddedCallbackArgs args) {}
-
-void blankAuxOutputDestinationChangedCallback(const Mixer& sender, Mixer::AuxOutputDestinationChangedCallbackArgs args) {}
-
-void blankAuxOutputRemovedCallback(const Mixer& sender, Mixer::AuxOutputRemovedCallbackArgs args) {}
 }
 
 struct InsertPosition
@@ -1331,45 +1323,6 @@ void Mixer::setBatchUpdater(YADAW::Util::BatchUpdater& batchUpdater)
 void Mixer::resetBatchUpdater()
 {
     batchUpdater_ = nullptr;
-    // TODO
-}
-
-std::tuple<PolarityInverterAndNode, MuteAndNode, FaderAndNode> Mixer::createSend(
-    ade::NodeHandle fromNode, ade::NodeHandle toNode,
-    std::uint32_t fromChannel, std::uint32_t toChannel)
-{
-    auto& channelGroup = graph_.getNodeData(fromNode).process.device()->audioOutputGroupAt(fromChannel)->get();
-    auto channelGroupType = channelGroup.type();
-    auto channelCountInGroup = channelGroup.channelCount();
-    auto polarityInverter = std::make_unique<PolarityInverter>(channelGroupType, channelCountInGroup);
-    auto polarityInverterNode = graph_.addNode(YADAW::Audio::Engine::AudioDeviceProcess(*polarityInverter));
-    auto mute = std::make_unique<YADAW::Audio::Util::Mute>(channelGroupType, channelCountInGroup);
-    auto muteNode = graph_.addNode(YADAW::Audio::Engine::AudioDeviceProcess(*mute));
-    auto fader = volumeFaderFactory_(channelGroupType, channelCountInGroup);
-    auto faderNode = graph_.addNode(YADAW::Audio::Engine::AudioDeviceProcess(*fader));
-    graph_.connect(fromNode, polarityInverterNode, fromChannel, 0);
-    graph_.connect(polarityInverterNode, muteNode, 0, 0);
-    graph_.connect(muteNode, faderNode, 0, 0);
-    graph_.connect(faderNode, toNode, 0, toChannel);
-    return {
-        std::pair{std::move(polarityInverter), std::move(polarityInverterNode)},
-        std::pair{std::move(mute), std::move(muteNode)},
-        std::pair{std::move(fader), std::move(faderNode)}
-    };
-}
-
-void Mixer::insertAdded(Inserts& sender, std::uint32_t position)
-{
-    // TODO
-}
-
-void Mixer::insertAboutToBeRemoved(Inserts& sender, std::uint32_t position, std::uint32_t removeCount)
-{
-    // TODO
-}
-
-void Mixer::insertRemoved(Inserts& sender, std::uint32_t position, std::uint32_t removeCount)
-{
     // TODO
 }
 
