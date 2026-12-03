@@ -143,9 +143,30 @@ public:
     class Component
     {
     public:
-        virtual std::uint32_t getType() const = 0;
-        virtual void* getComponentObject() = 0;
-        virtual const void* getComponentObject() const = 0;
+        using GetComponentFunc = void*(Component& sender);
+    protected:
+        Component(
+            GetComponentFunc* getComponent,
+            std::uint32_t type,
+            void* data
+        ): getComponent(getComponent), type(type), data(data) {}
+    public:
+        enum class Type: std::uint32_t
+        {
+            SingleNodeInstrument,  // instrument as an `PluginHostBypass`
+            MiniMixAsInstrument,   // `MiniMix` as an instrument
+            PolarityInverter,      // `YADAW::Audio::Mixer::PolarityInverter` as an `ade::NodeHandle`
+            SingleNodeAudioEffect, // audio effect as an `PluginHostBypass`
+            MiniMixAudioEffect,    // `MiniMix` as an audio effect
+            Mute,                  // `YADAW::Audio::Util::Mute` as an `ade::NodeHandle`
+            Fader,                 // `YADAW::Audio::Mixer::Fader` as an `ade::NodeHandle`
+            Meter,                 // `YADAW::Audio::Mixer::Meter` as an `ade::NodeHandle`
+        };
+        std::uint32_t getType() const noexcept { return type; }
+        GetComponentFunc* const getComponent;
+    protected:
+        std::uint32_t type;
+        void* data;
     };
     struct ChannelInfo
     {
@@ -214,6 +235,8 @@ public: // TODO: Add API with `ChannelListType` to remove redundant codes
     std::optional<IDGen::ID> idAt(ChannelListType type, std::uint32_t index) const;
     std::optional<std::uint32_t> getChannelIndexOfId(ChannelListType type, IDGen::ID id) const;
     std::uint32_t componentCount(ChannelListType type, std::uint32_t index) const;
+    OptionalRef<const Component> getComponent(ChannelListType type, std::uint32_t index, std::uint32_t componentIndex) const;
+    OptionalRef<      Component> getComponent(ChannelListType type, std::uint32_t index, std::uint32_t componentIndex);
 public:
     bool remove(ChannelListType type, std::uint32_t index, std::uint32_t removeCount = 1);
     void clear(ChannelListType type);

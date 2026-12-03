@@ -330,6 +330,8 @@ set(YADAW_COMMON_SOURCES
     src/audio/mixer/Meter.hpp
     src/audio/mixer/MiniMix.cpp
     src/audio/mixer/MiniMix.hpp
+    src/audio/mixer/MiniMixAsInstrument.cpp
+    src/audio/mixer/MiniMixAsInstrument.hpp
     src/audio/mixer/Mixer.cpp
     src/audio/mixer/Mixer.hpp
     src/audio/mixer/Passthrough.cpp
