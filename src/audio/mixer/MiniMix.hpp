@@ -57,6 +57,8 @@ public:
 public:
     std::pair<YADAW::Audio::Base::ChannelGroupType, std::uint32_t> type() const;
     std::uint32_t chainCount() const;
+    OptionalRef<const PolarityInverterAndNode> polarityInverterAt(std::uint32_t index) const;
+    OptionalRef<      PolarityInverterAndNode> polarityInverterAt(std::uint32_t index);
     OptionalRef<const YADAW::Audio::Mixer::Inserts> insertsAt(std::uint32_t index) const;
     OptionalRef<      YADAW::Audio::Mixer::Inserts> insertsAt(std::uint32_t index);
     OptionalRef<const MuteAndNode> muteAt(std::uint32_t index) const;

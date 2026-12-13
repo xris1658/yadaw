@@ -31,6 +31,24 @@ std::uint32_t MiniMix::chainCount() const
     return inserts_.size();
 }
 
+OptionalRef<const PolarityInverterAndNode> MiniMix::polarityInverterAt(std::uint32_t index) const
+{
+    if(index < polarityInverters_.size())
+    {
+        return polarityInverters_[index];
+    }
+    return std::nullopt;
+}
+
+OptionalRef<PolarityInverterAndNode> MiniMix::polarityInverterAt(std::uint32_t index)
+{
+    if(index < polarityInverters_.size())
+    {
+        return polarityInverters_[index];
+    }
+    return std::nullopt;
+}
+
 OptionalRef<const YADAW::Audio::Mixer::Inserts> MiniMix::insertsAt(std::uint32_t index) const
 {
     if(index < inserts_.size())
