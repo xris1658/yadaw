@@ -334,7 +334,7 @@ ade::NodeHandle PluginHostBypass::pluginNode() const
 {
     return plugin_.index() == 0?
         std::get<0>(plugin_):
-        std::get<1>(plugin_)->deviceNode();
+        std::get<1>(plugin_).deviceNode();
 }
 
 std::uint32_t PluginHostBypass::inputCount() const
@@ -344,7 +344,7 @@ std::uint32_t PluginHostBypass::inputCount() const
 
 std::uint32_t PluginHostBypass::outputCount() const
 {
-    return switcherPDC_->outputCount();
+    return switcherPDC_.outputCount();
 }
 
 std::optional<Engine::NodeSet::InputPosition>
@@ -374,8 +374,8 @@ std::optional<Engine::NodeSet::InputPosition>
     {
         if(index < inputCount())
         {
-            auto ret1 = std::get<1>(*(std::get<1>(plugin_)->inputAt(index)));
-            auto ret2 = std::get<1>(*(std::get<1>(hostBypass_)->inputAt(index)));
+            auto ret1 = std::get<1>(*(std::get<1>(plugin_).inputAt(index)));
+            auto ret2 = std::get<1>(*(std::get<1>(hostBypass_).inputAt(index)));
             std::ranges::copy(ret2, std::back_inserter(ret1));
             return ret1;
         }
@@ -389,7 +389,7 @@ std::optional<Engine::NodeSet::InputPosition>
 std::optional<YADAW::Audio::Engine::NodeSet::OutputPosition>
 PluginHostBypass::outputAt(std::uint32_t index) const
 {
-    return switcherPDC_->outputAt(index);
+    return switcherPDC_.outputAt(index);
 }
 
 YADAW::Util::PMRUniquePtr<void> PluginHostBypass::dismiss()
@@ -440,17 +440,17 @@ PluginHostBypass::innerNodeSetAt(std::uint32_t index)
 {
     if(index == innerNodeSetCount() - 1)
     {
-        return *switcherPDC_;
+        return switcherPDC_;
     }
     if(innerNodeSetCount() == 3)
     {
         if(index == 0)
         {
-            return *std::get<1>(plugin_);
+            return std::get<1>(plugin_);
         }
         else if(index == 1)
         {
-            return *std::get<1>(hostBypass_);
+            return std::get<1>(hostBypass_);
         }
     }
     return std::nullopt;
@@ -461,17 +461,17 @@ PluginHostBypass::innerNodeSetAt(std::uint32_t index) const
 {
     if(index == innerNodeSetCount() - 1)
     {
-        return *switcherPDC_;
+        return switcherPDC_;
     }
     if(innerNodeSetCount() == 3)
     {
         if(index == 0)
         {
-            return *std::get<1>(plugin_);
+            return std::get<1>(plugin_);
         }
         else if(index == 1)
         {
-            return *std::get<1>(hostBypass_);
+            return std::get<1>(hostBypass_);
         }
     }
     return std::nullopt;
@@ -485,6 +485,11 @@ const PluginHostBypass::BypassSwitcher& PluginHostBypass::bypassSwitcher() const
 PluginHostBypass::BypassSwitcher& PluginHostBypass::bypassSwitcher()
 {
     return *bypassSwitcher_;
+}
+
+ade::NodeHandle PluginHostBypass::bypassSwitcherNode() const
+{
+    return switcherPDC_.deviceNode();
 }
 
 bool PluginHostBypass::initialize(double sampleRate, std::uint32_t maxSampleCount)

@@ -108,29 +108,17 @@ public:
         double sampleRate_;
     };
 public:
-    template<typename CreatePDCFunc>
-    requires std::invocable<
-        CreatePDCFunc,
-        YADAW::Audio::Engine::AudioDeviceGraphBase&,
-        YADAW::Audio::Engine::AudioDeviceProcess
-    > && std::same_as<
-        std::invoke_result_t<
-            CreatePDCFunc,
-            YADAW::Audio::Engine::AudioDeviceGraphBase&,
-            YADAW::Audio::Engine::AudioDeviceProcess
-        >,
-        std::optional<YADAW::Audio::Engine::PDC>
-    >
     PluginHostBypass(
-        YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
-        YADAW::Audio::Engine::AudioDeviceProcess process,
-        CreatePDCFunc&& func
+    YADAW::Audio::Engine::AudioDeviceGraphBase& graph,
+        YADAW::Audio::Engine::Extension::UpstreamLatency& upstreamLatency,
+        YADAW::Audio::Engine::PDC::Extension& pdcExt,
+        YADAW::Audio::Engine::AudioDeviceProcess process
     ):
         YADAW::Audio::Engine::NodeSet(graph),
         plugin_(
             process.device()->audioInputGroupCount() > 1?
             decltype(plugin_)(
-                std::forward<CreatePDCFunc>(func)(graph, process)
+                YADAW::Audio::Engine::PDC(graph, upstreamLatency, pdcExt, process)
             ):
             decltype(plugin_)(
                 graph.addNode(process)
@@ -140,8 +128,8 @@ public:
         hostBypass_(
             passthroughDevice_->audioInputGroupCount() > 1?
             decltype(hostBypass_)(
-                std::forward<CreatePDCFunc>(func)(
-                    graph,
+                YADAW::Audio::Engine::PDC(
+                    graph, upstreamLatency, pdcExt,
                     YADAW::Audio::Engine::AudioDeviceProcess(*passthroughDevice_)
                 )
             ):
@@ -151,8 +139,8 @@ public:
         ),
         bypassSwitcher_(&*bypassSwitcherPool_.emplace(*process.device())),
         switcherPDC_(
-            std::forward<CreatePDCFunc>(func)(
-                graph,
+            YADAW::Audio::Engine::PDC(
+                graph, upstreamLatency, pdcExt,
                 YADAW::Audio::Engine::AudioDeviceProcess(*bypassSwitcher_)
             )
         )
@@ -164,8 +152,8 @@ public:
             auto outputCount = graph_->getNodeData(pluginNode).process.device()->audioOutputGroupCount();
             FOR_RANGE0(i, outputCount)
             {
-                auto pluginDests = std::get<1>(*switcherPDC_->inputAt(i));
-                auto passthroughDests = std::get<1>(*switcherPDC_->inputAt(i + outputCount));
+                auto pluginDests = std::get<1>(*switcherPDC_.inputAt(i));
+                auto passthroughDests = std::get<1>(*switcherPDC_.inputAt(i + outputCount));
                 for(const auto& pluginDest: pluginDests)
                 {
                     graph_->connect(pluginNode, pluginDest.node, i, pluginDest.index);
@@ -178,15 +166,15 @@ public:
         }
         else
         {
-            auto& pluginPDC = *std::get<1>(plugin_);
-            auto& passthroughDevicePDC = *std::get<1>(hostBypass_);
+            auto& pluginPDC = std::get<1>(plugin_);
+            auto& passthroughDevicePDC = std::get<1>(hostBypass_);
             auto outputCount = pluginPDC.outputCount();
             FOR_RANGE0(i, outputCount)
             {
                 auto pluginOutput = std::get<1>(*pluginPDC.outputAt(i));
                 auto passthroughDeviceOutput = std::get<1>(*passthroughDevicePDC.outputAt(i));
-                auto pluginDests = std::get<1>(*switcherPDC_->inputAt(i));
-                auto passthroughDests = std::get<1>(*switcherPDC_->inputAt(i + outputCount));
+                auto pluginDests = std::get<1>(*switcherPDC_.inputAt(i));
+                auto passthroughDests = std::get<1>(*switcherPDC_.inputAt(i + outputCount));
                 for(const auto& input: pluginDests)
                 {
                     graph_->connect(pluginOutput.node, input.node, pluginOutput.index, input.index);
@@ -248,16 +236,17 @@ public:
 public:
     const BypassSwitcher& bypassSwitcher() const;
     BypassSwitcher& bypassSwitcher();
+    ade::NodeHandle bypassSwitcherNode() const;
     bool initialize(double sampleRate, std::uint32_t maxSampleCount);
     void uninitialize();
 private:
-    std::variant<ade::NodeHandle, std::optional<YADAW::Audio::Engine::PDC>> plugin_;
+    std::variant<ade::NodeHandle, YADAW::Audio::Engine::PDC> plugin_;
     static plf::hive<PassthroughDevice> passthroughDevicePool_;
     static plf::hive<BypassSwitcher> bypassSwitcherPool_;
     PassthroughDevice* passthroughDevice_;
-    std::variant<ade::NodeHandle, std::optional<YADAW::Audio::Engine::PDC>> hostBypass_;
+    std::variant<ade::NodeHandle, YADAW::Audio::Engine::PDC> hostBypass_;
     BypassSwitcher* bypassSwitcher_;
-    std::optional<YADAW::Audio::Engine::PDC> switcherPDC_;
+    YADAW::Audio::Engine::PDC switcherPDC_;
 };
 }
 
